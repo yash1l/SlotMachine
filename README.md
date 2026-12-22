@@ -40,6 +40,11 @@ In Unity, open **File → Build Profiles**, add/select **Web**, ensure `Assets/S
 
 The weighted picker owns RNG selection; the win evaluator decides line matching and counts Free symbols; the payout calculator maps winning symbols to bet multipliers; the wallet and free-spin counter manage balances and bonus turns. The UI coordinates these small classes and animates each reel before displaying its already selected stop result.
 
+## Build and production guide
+
+See [SETUP_AND_PRODUCTION.md](SETUP_AND_PRODUCTION.md) for the creation steps, Editor checks, trial Web build, and production release checklist.
+
 ## RNG simulation
 
 Tools/rng-simulation.py simulates one million paid spins using the configured weights and payout substitutions. Run with python Tools/rng-simulation.py. With seed 20261222, it reports a 13.8539% winning-spin rate and 80.0226% return on paid credits (free-spin awards are counted separately and their follow-up spins are not included in this return).
+

@@ -1,12 +1,25 @@
-using UnityEngine;
 using System.Collections;
 using SlotMachine.Core;
-namespace SlotMachine.Reels {
-public class ReelSpinAnimator : MonoBehaviour {
- public IEnumerator Spin(System.Action<SlotSymbol> show,SlotSymbol result,float duration){float elapsed=0;while(elapsed<duration){show((SlotSymbol)Random.Range(0,5));elapsed+=Time.deltaTime;yield return new WaitForSeconds(.055f);}show(result);}
+using UnityEngine;
+
+namespace SlotMachine.Reels
+{
+    /// <summary>Cycles symbols quickly, eases the timing, then reveals a preselected result.</summary>
+    public class ReelSpinAnimator : MonoBehaviour
+    {
+        public IEnumerator Spin(System.Action<SlotSymbol> showSymbol, SlotSymbol result, float duration)
+        {
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                float progress = elapsed / duration;
+                showSymbol((SlotSymbol)Random.Range(0, 5));
+                float delay = Mathf.Lerp(0.045f, 0.18f, progress * progress);
+                yield return new WaitForSeconds(delay);
+                elapsed += delay;
+            }
+
+            showSymbol(result);
+        }
+    }
 }
-}
-using System.Collections;
-
-
-

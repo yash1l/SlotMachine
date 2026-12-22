@@ -1,30 +1,226 @@
 using System.Collections;
-using UnityEngine;
-using UnityEngine.UI;
+using SlotMachine.Audio;
 using SlotMachine.Core;
 using SlotMachine.Logic;
 using SlotMachine.Reels;
-using SlotMachine.Audio;
-namespace SlotMachine.UI {
-public class SlotMachineGame : MonoBehaviour {
- [SerializeField] GameConfig config;
- WeightedSymbolPicker picker; WinEvaluator evaluator; PayoutCalculator payouts; Wallet wallet; FreeSpinCounter freeSpins;
- int betIndex=0; bool spinning; Text balanceText,betText,messageText,freeText; Text[] reelTexts=new Text[3]; Button spinButton;
- AudioFeedback audioFeedback;
- readonly string[] glyphs={"✦","7","BAR","♢","CHERRY","FREE"};
- void Start(){if(config==null)config=ScriptableObject.CreateInstance<GameConfig>();audioFeedback=gameObject.AddComponent<AudioFeedback>();picker=new WeightedSymbolPicker(config.symbols);evaluator=new WinEvaluator();payouts=new PayoutCalculator(config);wallet=new Wallet(config.startingBalance);freeSpins=new FreeSpinCounter();BuildInterface();Refresh();}
- void BuildInterface(){if(FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>()==null){new GameObject("EventSystem",typeof(UnityEngine.EventSystems.EventSystem),typeof(UnityEngine.EventSystems.StandaloneInputModule));}var canvasObject=new GameObject("Game Canvas",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));var canvas=canvasObject.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;var scaler=canvasObject.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=.5f;
- MakePanel(canvasObject.transform,"Midnight Casino",new Vector2(0,0),new Vector2(1280,720),new Color(.055f,.075f,.14f)); MakeText(canvasObject.transform,"GOLDEN JACKPOT",new Vector2(0,275),new Vector2(650,70),48,new Color(1,.78f,.25f));MakeText(canvasObject.transform,"THREE REELS • ONE LUCKY LINE",new Vector2(0,230),new Vector2(500,30),16,new Color(.55f,.78f,.95f));
- MakePanel(canvasObject.transform,"Reel Cabinet",new Vector2(0,15),new Vector2(760,330),new Color(.13f,.18f,.27f));for(int i=0;i<3;i++){var cell=MakePanel(canvasObject.transform,"Reel "+(i+1),new Vector2((i-1)*220,25),new Vector2(190,230),new Color(.96f,.91f,.76f));reelTexts[i]=MakeText(cell.transform,"7",Vector2.zero,new Vector2(180,150),52,new Color(.12f,.13f,.18f));}
- balanceText=MakeText(canvasObject.transform,"",new Vector2(-335,-195),new Vector2(300,55),24,Color.white);betText=MakeText(canvasObject.transform,"",new Vector2(-335,-245),new Vector2(300,45),20,new Color(.8f,.85f,.95f));freeText=MakeText(canvasObject.transform,"",new Vector2(0,-195),new Vector2(260,50),18,new Color(.35f,.95f,.75f));messageText=MakeText(canvasObject.transform,"",new Vector2(0,-265),new Vector2(520,55),24,new Color(1,.8f,.25f));MakeButton(canvasObject.transform,"− BET",new Vector2(340,-210),new Vector2(110,55),()=>{if(!spinning)betIndex=Mathf.Max(0,betIndex-1);Refresh();});MakeButton(canvasObject.transform,"+ BET",new Vector2(465,-210),new Vector2(110,55),()=>{if(!spinning)betIndex=Mathf.Min(config.betSizes.Length-1,betIndex+1);Refresh();});spinButton=MakeButton(canvasObject.transform,"PULL LEVER",new Vector2(0,-315),new Vector2(240,70),()=>{if(!spinning)StartCoroutine(Spin());});}
- IEnumerator Spin(){int bet=config.betSizes[betIndex];bool free=freeSpins.Use();if(!free&&!wallet.TrySpend(bet)){messageText.text="NOT ENOUGH CREDITS";yield break;}spinning=true;spinButton.interactable=false;messageText.text="GOOD LUCK!";SlotSymbol[] result={picker.Pick(),picker.Pick(),picker.Pick()};for(int i=0;i<3;i++){audioFeedback.PlaySpinTick();yield return StartCoroutine(GetComponent<ReelSpinAnimator>()==null?gameObject.AddComponent<ReelSpinAnimator>().Spin(s=>Show(i,s),result[i],1.2f):GetComponent<ReelSpinAnimator>().Spin(s=>Show(i,s),result[i],1.2f));}int prize=payouts.Calculate(result,bet);if(prize>0){wallet.Add(prize);audioFeedback.PlayWin();messageText.text="JACKPOT! +"+prize;}else{int count=evaluator.CountFreeSymbols(result);if(count>=2){freeSpins.Award(config.freeSpinAward);messageText.text="BONUS! +"+config.freeSpinAward+" FREE SPINS";}else messageText.text="NO WIN — TRY AGAIN";}spinning=false;spinButton.interactable=true;Refresh();}
- void Show(int index,SlotSymbol symbol){reelTexts[index].text=glyphs[(int)symbol];reelTexts[index].color=symbol==SlotSymbol.Free?new Color(.05f,.55f,.4f):symbol==SlotSymbol.Wild?new Color(.7f,.35f,.05f):new Color(.12f,.13f,.18f);}
- void Refresh(){if(balanceText==null)return;balanceText.text="CREDITS  "+wallet.Balance;betText.text="BET  "+config.betSizes[betIndex];freeText.text=freeSpins.Remaining>0?"FREE SPINS  "+freeSpins.Remaining:"3 matching symbols win";}
- Text MakeText(Transform parent,string value,Vector2 pos,Vector2 size,int fontSize,Color color){var go=new GameObject(value,typeof(RectTransform),typeof(Text));go.transform.SetParent(parent,false);var rt=go.GetComponent<RectTransform>();rt.anchoredPosition=pos;rt.sizeDelta=size;var text=go.GetComponent<Text>();text.text=value;text.font=Resources.GetBuiltinResource<Font>("Arial.ttf");text.fontSize=fontSize;text.color=color;text.alignment=TextAnchor.MiddleCenter;text.horizontalOverflow=HorizontalWrapMode.Overflow;return text;}
- GameObject MakePanel(Transform parent,string name,Vector2 pos,Vector2 size,Color color){var go=new GameObject(name,typeof(RectTransform),typeof(Image));go.transform.SetParent(parent,false);var rt=go.GetComponent<RectTransform>();rt.anchoredPosition=pos;rt.sizeDelta=size;go.GetComponent<Image>().color=color;return go;}
- Button MakeButton(Transform parent,string label,Vector2 pos,Vector2 size,UnityEngine.Events.UnityAction action){var go=MakePanel(parent,label,pos,size,new Color(.08f,.48f,.65f));var b=go.AddComponent<Button>();b.onClick.AddListener(action);var txt=MakeText(go.transform,label,Vector2.zero,size,20,Color.white);txt.raycastTarget=false;return b;}
-}
-}
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
+namespace SlotMachine.UI
+{
+    /// <summary>Connects the slot rules, reel animation and player-facing controls.</summary>
+    public class SlotMachineGame : MonoBehaviour
+    {
+        [SerializeField] GameConfig config;
 
+        readonly string[] textSymbols = { "WILD", "7", "BAR", "BELL", "CHERRY", "FREE" };
+        readonly string[] spriteNames = { "", "slot-symbol1", "slot-symbol4", "slot-symbol3", "slot-symbol2", "" };
+        readonly Color gold = new Color(1f, 0.78f, 0.25f);
+        readonly Color pale = new Color(0.96f, 0.91f, 0.76f);
+
+        WeightedSymbolPicker symbolPicker;
+        WinEvaluator winEvaluator;
+        PayoutCalculator payoutCalculator;
+        Wallet wallet;
+        FreeSpinCounter freeSpins;
+        AudioFeedback audioFeedback;
+        SlotMachineUiFactory ui;
+
+        readonly Text[] reelLabels = new Text[3];
+        readonly Image[] reelImages = new Image[3];
+        readonly Sprite[] symbolSprites = new Sprite[6];
+        int betIndex;
+        bool isSpinning;
+        Text balanceLabel;
+        Text betLabel;
+        Text freeSpinLabel;
+        Text messageLabel;
+        Button spinButton;
+
+        void Start()
+        {
+            if (config == null)
+                config = ScriptableObject.CreateInstance<GameConfig>();
+
+            symbolPicker = new WeightedSymbolPicker(config.symbols);
+            winEvaluator = new WinEvaluator();
+            payoutCalculator = new PayoutCalculator(config);
+            wallet = new Wallet(config.startingBalance);
+            freeSpins = new FreeSpinCounter();
+            audioFeedback = gameObject.AddComponent<AudioFeedback>();
+            ui = new SlotMachineUiFactory();
+
+            CreateEventSystemIfNeeded();
+            BuildInterface();
+            RefreshHud();
+            ShowSymbol(0, SlotSymbol.Seven);
+            ShowSymbol(1, SlotSymbol.Bell);
+            ShowSymbol(2, SlotSymbol.Cherry);
+        }
+
+        void CreateEventSystemIfNeeded()
+        {
+            if (FindFirstObjectByType<EventSystem>() != null)
+                return;
+
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+        }
+
+        void BuildInterface()
+        {
+            GameObject canvasObject = new GameObject("Game Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            ui.CreatePanel(canvasObject.transform, "Background", Vector2.zero, new Vector2(1280, 720), new Color(0.055f, 0.075f, 0.14f));
+            ui.CreateText(canvasObject.transform, "Title", "GOLDEN JACKPOT", new Vector2(0, 275), new Vector2(650, 70), 48, gold);
+            ui.CreateText(canvasObject.transform, "Subtitle", "THREE REELS  •  ONE LUCKY LINE", new Vector2(0, 230), new Vector2(500, 30), 16, new Color(0.55f, 0.78f, 0.95f));
+
+            GameObject cabinet = ui.CreatePanel(canvasObject.transform, "Reel Cabinet", new Vector2(0, 15), new Vector2(760, 330), new Color(0.13f, 0.18f, 0.27f));
+            BuildReels(cabinet.transform);
+
+            balanceLabel = ui.CreateText(canvasObject.transform, "Balance", "", new Vector2(-335, -195), new Vector2(300, 55), 24, Color.white);
+            betLabel = ui.CreateText(canvasObject.transform, "Bet", "", new Vector2(-335, -245), new Vector2(300, 45), 20, new Color(0.8f, 0.85f, 0.95f));
+            freeSpinLabel = ui.CreateText(canvasObject.transform, "Free Spins", "", new Vector2(0, -195), new Vector2(300, 45), 18, new Color(0.35f, 0.95f, 0.75f));
+            messageLabel = ui.CreateText(canvasObject.transform, "Message", "", new Vector2(0, -265), new Vector2(520, 45), 22, gold);
+
+            ui.CreateButton(canvasObject.transform, "− BET", new Vector2(340, -210), new Vector2(110, 55), DecreaseBet);
+            ui.CreateButton(canvasObject.transform, "+ BET", new Vector2(465, -210), new Vector2(110, 55), IncreaseBet);
+            spinButton = ui.CreateButton(canvasObject.transform, "PULL LEVER", new Vector2(0, -320), new Vector2(240, 68), StartSpin);
+        }
+
+        void BuildReels(Transform cabinet)
+        {
+            for (int index = 0; index < reelLabels.Length; index++)
+            {
+                GameObject window = ui.CreatePanel(cabinet, "Reel " + (index + 1), new Vector2((index - 1) * 220, 0), new Vector2(190, 230), pale);
+                window.AddComponent<RectMask2D>();
+
+                GameObject symbolObject = new GameObject("Symbol Image", typeof(RectTransform), typeof(Image));
+                symbolObject.transform.SetParent(window.transform, false);
+                RectTransform imageRect = symbolObject.GetComponent<RectTransform>();
+                imageRect.anchoredPosition = new Vector2(0, 24);
+                imageRect.sizeDelta = new Vector2(155, 155);
+                reelImages[index] = symbolObject.GetComponent<Image>();
+                reelImages[index].preserveAspect = true;
+
+                reelLabels[index] = ui.CreateText(window.transform, "Symbol Label", "", new Vector2(0, -78), new Vector2(175, 40), 25, new Color(0.12f, 0.13f, 0.18f));
+            }
+        }
+
+        void DecreaseBet()
+        {
+            if (isSpinning)
+                return;
+            betIndex = Mathf.Max(0, betIndex - 1);
+            RefreshHud();
+        }
+
+        void IncreaseBet()
+        {
+            if (isSpinning)
+                return;
+            betIndex = Mathf.Min(config.betSizes.Length - 1, betIndex + 1);
+            RefreshHud();
+        }
+
+        void StartSpin()
+        {
+            if (!isSpinning)
+                StartCoroutine(SpinReels());
+        }
+
+        IEnumerator SpinReels()
+        {
+            int bet = config.betSizes[betIndex];
+            bool usesFreeSpin = freeSpins.Use();
+            if (!usesFreeSpin && !wallet.TrySpend(bet))
+            {
+                messageLabel.text = "NOT ENOUGH CREDITS";
+                yield break;
+            }
+
+            isSpinning = true;
+            spinButton.interactable = false;
+            messageLabel.text = "GOOD LUCK!";
+            SlotSymbol[] result = { symbolPicker.Pick(), symbolPicker.Pick(), symbolPicker.Pick() };
+            ReelSpinAnimator animator = GetComponent<ReelSpinAnimator>();
+            if (animator == null)
+                animator = gameObject.AddComponent<ReelSpinAnimator>();
+
+            for (int index = 0; index < result.Length; index++)
+            {
+                audioFeedback.PlaySpinTick();
+                int reelIndex = index;
+                yield return StartCoroutine(animator.Spin(symbol => ShowSymbol(reelIndex, symbol), result[index], 1.25f));
+            }
+
+            ApplySpinResult(result, bet);
+            isSpinning = false;
+            spinButton.interactable = true;
+            RefreshHud();
+        }
+
+        void ApplySpinResult(SlotSymbol[] result, int bet)
+        {
+            int payout = payoutCalculator.Calculate(result, bet);
+            if (payout > 0)
+            {
+                wallet.Add(payout);
+                audioFeedback.PlayWin();
+                messageLabel.text = "JACKPOT!  +" + payout;
+                return;
+            }
+
+            if (winEvaluator.CountFreeSymbols(result) >= 2)
+            {
+                freeSpins.Award(config.freeSpinAward);
+                messageLabel.text = "BONUS!  +" + config.freeSpinAward + " FREE SPINS";
+                return;
+            }
+
+            messageLabel.text = "NO WIN — TRY AGAIN";
+        }
+
+        void ShowSymbol(int reelIndex, SlotSymbol symbol)
+        {
+            int symbolIndex = (int)symbol;
+            if (symbolSprites[symbolIndex] == null && !string.IsNullOrEmpty(spriteNames[symbolIndex]))
+            {
+                Texture2D texture = Resources.Load<Texture2D>("Symbols/" + spriteNames[symbolIndex]);
+                if (texture != null)
+                    symbolSprites[symbolIndex] = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+            }
+
+            bool hasSprite = symbolSprites[symbolIndex] != null;
+            reelImages[reelIndex].gameObject.SetActive(hasSprite);
+            reelLabels[reelIndex].gameObject.SetActive(!hasSprite);
+            reelLabels[reelIndex].text = textSymbols[(int)symbol];
+            reelLabels[reelIndex].color = symbol == SlotSymbol.Free
+                ? new Color(0.05f, 0.55f, 0.4f)
+                : new Color(0.12f, 0.13f, 0.18f);
+
+            if (hasSprite)
+                reelImages[reelIndex].sprite = symbolSprites[symbolIndex];
+        }
+
+        void RefreshHud()
+        {
+            if (balanceLabel == null)
+                return;
+
+            balanceLabel.text = "CREDITS  " + wallet.Balance;
+            betLabel.text = "BET  " + config.betSizes[betIndex];
+            freeSpinLabel.text = freeSpins.Remaining > 0
+                ? "FREE SPINS  " + freeSpins.Remaining
+                : "Three matching symbols win";
+        }
+    }
+}
 

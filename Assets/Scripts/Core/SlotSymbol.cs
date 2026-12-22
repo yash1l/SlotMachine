@@ -1,2 +1,12 @@
-using System;
-namespace SlotMachine.Core { public enum SlotSymbol { Wild, Seven, Bar, Bell, Cherry, Free } }
+namespace SlotMachine.Core
+{
+    public enum SlotSymbol
+    {
+        Wild,
+        Seven,
+        Bar,
+        Bell,
+        Cherry,
+        Free
+    }
+}
