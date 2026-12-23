@@ -90,8 +90,8 @@ namespace SlotMachine.UI
             freeSpinLabel = ui.CreateText(canvasObject.transform, "Free Spins", "", new Vector2(0, -195), new Vector2(300, 45), 18, new Color(0.35f, 0.95f, 0.75f));
             messageLabel = ui.CreateText(canvasObject.transform, "Message", "", new Vector2(0, -265), new Vector2(520, 45), 22, gold);
 
-            ui.CreateButton(canvasObject.transform, "− BET", new Vector2(340, -210), new Vector2(110, 55), DecreaseBet);
-            ui.CreateButton(canvasObject.transform, "+ BET", new Vector2(465, -210), new Vector2(110, 55), IncreaseBet);
+            ui.CreateButton(canvasObject.transform, "-BET", new Vector2(340, -210), new Vector2(110, 55), DecreaseBet);
+            ui.CreateButton(canvasObject.transform, "+BET", new Vector2(465, -210), new Vector2(110, 55), IncreaseBet);
             spinButton = ui.CreateButton(canvasObject.transform, "PULL LEVER", new Vector2(0, -320), new Vector2(240, 68), StartSpin);
         }
 
